@@ -1,95 +1,39 @@
 import { createRequire } from "node:module";
-import { connect, PageWithCursor } from "puppeteer-real-browser";
+import { connect } from "puppeteer-real-browser";
 import type { PuppeteerExtraPlugin } from "puppeteer-extra";
-import type { ElementHandle } from "rebrowser-puppeteer-core";
+import config from "./config.json" with { type: "json" };
+import jobs from "./jobs.json" with { type: "json" };
+import {
+  click,
+  clickChildWithText,
+  getElementHandle,
+  getElementHandleWithin,
+  log,
+  stale,
+  typeWithNewlines,
+  wait,
+  waitForSelectorAcrossNavigations,
+} from "./aux.js";
+import chalk from "chalk";
 
-// ————————————————————————————————————————————————————————————————————————————————
+// ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
 
 const privateData = {
   url: "https://chatgpt.com",
   id: "lex@blag.us",
-  password: "1qaz@WSX",
 };
 
-// 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-
-const config = {
-  typingDelay: 50,
-  waitBetweenPagesPool: 2500,
-  mfaCodeWait: 1000 * 60 * 5,
-  inBetweenTimer: 2500,
-  selectorVisibilityTimeout: 15000,
-  finishingWait: 1000 * 60 * 2,
-};
-
-// 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-
-const jobs = [
-  {
-    name: "Development",
-    image: true,
-    uploads: [
-      // ?
-    ],
-    prompt: "Photorealistic ultra-wide aerial panorama of a dense modern megacity, captured from elevated drone perspective, rectilinear optics, extreme city depth, detailed skyscrapers, natural daylight, cinematic lighting, sharp architectural detail, realistic atmosphere, 8k photography",
-    saveAs: "…",
-  },
-];
-
-// 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+// ————————————————————————————————————————————————————————————————————————————————
 
 const require = createRequire(import.meta.url);
 const clickAndWait =
   require("puppeteer-extra-plugin-click-and-wait") as () => PuppeteerExtraPlugin;
 
-// ————————————————————————————————————————————————————————————————————————————————
-
-async function waitForSelectorAcrossNavigations(
-  page: PageWithCursor,
-  selector: string,
-  timeoutMs: number,
-): Promise<ElementHandle<Element>> {
-  console.log("Wait for selector across navigations");
-
-  const deadline = Date.now() + timeoutMs;
-
-  while (Date.now() < deadline) {
-    try {
-      const handle = await page.waitForSelector(selector, {
-        visible: true,
-        timeout: config.waitBetweenPagesPool,
-      });
-
-      if (handle) {
-        console.log("Found element after navigations");
-        return handle;
-      }
-    } catch (err) {
-      if (err instanceof Error) {
-        const isTimeout = err.name === "TimeoutError";
-        const isContextGone =
-          /Execution context was destroyed|Cannot find context/i.test(
-            err.message,
-          );
-        console.log("Waiting to be logged in…");
-        if (isTimeout || isContextGone) continue;
-      }
-
-      // Ignorable errors like `ProtocolError: Waiting for selector … failed: Protocol error (Runtime.callFunctionOn): Argument should belong to the same JavaScript world as target object`
-      // console.log("Error: ", err);
-      // throw err;
-    }
-  }
-
-  console.log("Timed out looking for element");
-  throw new Error(`Timed out waiting for ${selector}`);
-}
-
-// ————————————————————————————————————————————————————————————————————————————————
+// ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
 
 async function main() {
-  // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-  // Setup
+  // ————————————————————————————————————————————————————————————————————————————————
+  log("title", "SETUP");
   const { page, browser } = await connect({
     args: [
       // "--start-maximized",
@@ -103,140 +47,241 @@ async function main() {
     },
     plugins: [clickAndWait()],
     customConfig: {
-      chromePath:
-        "/Users/blagus/Library/Caches/ms-playwright/chromium-1140/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+      chromePath: config.chromePath,
     },
   });
 
   page.on("framenavigated", (frame) =>
-    console.log(`Navigated to ${frame.url()}`),
+    log("dim", `Navigated to "${frame.url()}"`),
   );
+  log("log", "Initialized");
 
-  // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-  console.log("Opening…");
+  // ————————————————————————————————————————————————————————————————————————————————
+  log("title", "OPEN");
   await page.goto(privateData.url, { waitUntil: "domcontentloaded" });
 
-  // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-  console.log("Dismiss cookies…");
-  const elCookiesCloseButton = await page
-    .waitForSelector("button[data-testid='close-button']", {
-      visible: true,
-      timeout: config.selectorVisibilityTimeout,
-    })
-    .catch(() => null);
-  if (elCookiesCloseButton) {
-    await elCookiesCloseButton.click();
-    console.log("Closed cookies message");
+  log("log", "Dismiss cookies");
+  const handleCookiesCloseButton = await getElementHandle(
+    page,
+    "button[data-testid='close-button']",
+    "cookies close button",
+  );
+  if (handleCookiesCloseButton) {
+    await handleCookiesCloseButton.click();
   }
 
-  // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-  console.log("Login…");
-  const elLoginButton = await page
-    .waitForSelector("button[data-testid='login-button']", {
-      visible: true,
-      timeout: config.selectorVisibilityTimeout,
-    })
-    .catch(() => null);
-  if (elLoginButton) {
-    await elLoginButton.click();
-    console.log("Login button clicked");
+  // ————————————————————————————————————————————————————————————————————————————————
+  log("title", "LOGIN");
+
+  const selectorLoginButton = "button[data-testid='login-button']";
+  const handleLoginButton = await getElementHandle(
+    page,
+    selectorLoginButton,
+    "login button",
+  );
+
+  if (handleLoginButton) {
+    await handleLoginButton.click();
   }
 
-  console.log("Filling email…");
   const selectorEmailTextbox = "input#email";
-  await page.waitForSelector(selectorEmailTextbox, {
-    visible: true,
-    timeout: config.selectorVisibilityTimeout,
-  });
+  await getElementHandle(page, selectorEmailTextbox, "Email textbox");
+
   await page.type(selectorEmailTextbox, privateData.id, {
     delay: config.typingDelay,
   });
 
-  console.log("Continue…");
   const selectorContinueButton =
     "[data-testid='login-form'] button[type='submit']";
-  await page.click(selectorContinueButton);
+  await click(page, selectorContinueButton, "continue button");
 
-  console.log("▬▶ Wait for MFA code…");
+  log("info", "User: please fill MFA code");
   const selectorLoggedIn = "[data-testid='accounts-profile-button']";
-  await waitForSelectorAcrossNavigations(
-    page,
-    selectorLoggedIn,
-    config.mfaCodeWait,
-  );
+  await waitForSelectorAcrossNavigations(page, selectorLoggedIn);
 
-  // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-  // console.log("Prompt…");
+  // ————————————————————————————————————————————————————————————————————————————————
+  log("title", "JOBS");
 
-  for (const item of jobs) {
+  let conversationIndex = 1;
+
+  for (const [jobIndex, jobItem] of jobs.entries()) {
     await (async (job) => {
-      console.log(`Job: "${job.name}"`);
+      if (job.active) {
+        log("subtitle", `Job #${jobIndex + 1}: "${job.name}"`);
 
-      if (job.image) {
-        console.log("Is image");
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        if (job.model) {
+          log("log", "Model");
 
-        const selectorPlus = "button#composer-plus-btn";
-        await page.waitForSelector(selectorPlus, {
-          visible: true,
-          timeout: config.selectorVisibilityTimeout,
-        });
-        await page.click(selectorPlus);
-        console.log("…plus clicked");
+          // const selectorModelChooser = "button[data-testid='model-switcher-dropdown-button']";
+          const selectorModelDropdownButton = "header button";
+          await click(
+            page,
+            selectorModelDropdownButton,
+            "Model selector button",
+          );
 
-        console.log("In between waiting…");
-        await new Promise((resolve) => setTimeout(resolve, config.inBetweenTimer));
+          await wait();
 
-        const selectorCreateImage =
-          "[data-radix-popper-content-wrapper] [role='menu'] [role='menuitemradio']";
-        await page.waitForSelector(selectorCreateImage, {
-          visible: true,
-          timeout: config.selectorVisibilityTimeout,
-        });
-        console.log("…menu found");
-        await page.$$eval(
-          selectorCreateImage,
-          (elements, text) => {
-            const target = elements.find((el) =>
-              (el.textContent ?? "").includes(text),
-            );
-            if (!target) return false;
-            console.log('…menu item found');
-            (target as HTMLElement).click();
-            return true;
-          },
-          "Create image",
+          const selectorModelChooser =
+            "[data-radix-popper-content-wrapper] [role='menu'] [role='menuitem']";
+          await clickChildWithText(page, selectorModelChooser, job.model);
+
+          await wait();
+        }
+
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        log("subtitle", "New chat");
+        const selectorNewChatLink = "a[data-testid='create-new-chat-button']";
+        await click(page, selectorNewChatLink, "New chat button");
+
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        if (job.image) {
+          log("subtitle", "Generate image");
+
+          const selectorPlus1 = "button#composer-plus-btn";
+          await click(
+            page,
+            selectorPlus1,
+            "Plus button (for image generation)",
+          );
+
+          await wait();
+
+          const selectorCreateImage =
+            "[data-radix-popper-content-wrapper] [role='menu'] [role='menuitemradio']";
+          await getElementHandle(
+            page,
+            selectorCreateImage,
+            "create image menu item",
+          );
+
+          await clickChildWithText(page, selectorCreateImage, "Create image");
+
+          await wait();
+        }
+
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        if (job.uploads && job.uploads.length > 0) {
+          log("subtitle", "Upload files");
+
+          for (const item of job.uploads) {
+            await (async (fileToUpload) => {
+              log("info", "Upload");
+              log("log", `File "${fileToUpload}"`);
+
+              const selectorPlus2 = "button#composer-plus-btn";
+              await click(page, selectorPlus2, "Plus button (for upload)");
+
+              await wait();
+
+              const selectorCreateImage =
+                "[data-radix-popper-content-wrapper] [role='menu'] [role='menuitem']";
+              await getElementHandle(
+                page,
+                selectorCreateImage,
+                "upload files menu item",
+              );
+
+              const chooserPromise = page.waitForFileChooser();
+              await clickChildWithText(
+                page,
+                selectorCreateImage,
+                "Add photos & files",
+              );
+              const chooser = await chooserPromise;
+
+              await chooser.accept([fileToUpload]);
+
+              const selectorSubmitPrompt1 = "button#composer-submit-button";
+              await getElementHandle(
+                page,
+                selectorSubmitPrompt1,
+                "submit button re-enabled",
+                config.uploadTimeout,
+              );
+              await wait();
+            })(item);
+          }
+        }
+
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        log("subtitle", "Prompt");
+        const selectorPrompt = "#prompt-textarea";
+        const handlePromptTextbox = await getElementHandle(
+          page,
+          selectorPrompt,
+          "prompt textbox",
         );
+
+        await handlePromptTextbox?.focus();
+        await typeWithNewlines(
+          page,
+          job.prompt,
+          {
+            delay: config.typingDelay,
+          },
+          "prompt text",
+        );
+
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        log("subtitle", "Submit");
+        const selectorSubmitPrompt2 = "button#composer-submit-button";
+        await click(page, selectorSubmitPrompt2, "Prompt submit button");
+        await wait();
+
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        log("subtitle", "Wait for reply");
+        const articleNumber = 2 * conversationIndex;
+        const selectorArticle = `article[data-testid="conversation-turn-${articleNumber}"]`; // data-turn="assistant"
+        const handleCurrentArticle = await getElementHandle(
+          page,
+          selectorArticle,
+          `conversation article #${articleNumber}`,
+        );
+
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        if (job.image && job.saveAs) {
+          log("subtitle", "Save image");
+          const selectorDownloadButton =
+            'button[aria-label="Download this image"]';
+
+          const handleDownloadImage = await getElementHandleWithin(
+            handleCurrentArticle,
+            selectorDownloadButton,
+            "download image button",
+            config.generationTimeout
+          );
+
+          if(!handleDownloadImage){
+            await stale('Download button not found');
+          }
+
+          handleDownloadImage?.click();
+
+          // TODO: save downloaded file
+          //...
+        }
+
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        // Continue next job…
+        log("log", "Wait step to finish");
+        // …
+
+        conversationIndex++;
+        await wait();
+      } else {
+        log("subtitle", `Job #${jobIndex + 1}: "${job.name}": NOT ACTIVE`);
       }
-
-      console.log("In between waiting…");
-      await new Promise((resolve) => setTimeout(resolve, config.inBetweenTimer));
-
-      // const selectorAddFiles = "[data-radix-popper-content-wrapper] [role='menu'] [role='menuitem']";
-
-      const selectorPrompt = "#prompt-textarea";
-      await page.waitForSelector(selectorPrompt, {
-        visible: true,
-        timeout: config.selectorVisibilityTimeout,
-      });
-      await page.focus(selectorPrompt);
-      await page.keyboard.type(jobs[0].prompt, { delay: config.typingDelay });
-
-      const selectorSubmitPrompt = "button#composer-submit-button";
-      console.log("In between waiting…");
-      await new Promise((resolve) => setTimeout(resolve, config.inBetweenTimer));
-      await page.click(selectorSubmitPrompt);
-    })(item);
+    })(jobItem);
   }
 
-  // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-  // console.log("Finishing…");
-  // await new Promise((resolve) => setTimeout(resolve, config.finishingWait));
-  console.log("▬▶ Stale");
-  await new Promise(() => {});
+  // ————————————————————————————————————————————————————————————————————————————————
+  await stale('proccess finished');
   await browser.close();
-  console.log("Done!");
+  log("title", "Done!");
 }
 
-// ————————————————————————————————————————————————————————————————————————————————
+// ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
 
 await main();

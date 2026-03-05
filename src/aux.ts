@@ -1,0 +1,246 @@
+import chalk from "chalk";
+import config from "./config.json" with { type: "json" };
+import type { PageWithCursor } from "puppeteer-real-browser";
+import type {
+  ElementHandle,
+  KeyboardTypeOptions,
+} from "rebrowser-puppeteer-core";
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export type Levels =
+  | "title"
+  | "subtitle"
+  | "info"
+  | "warning"
+  | "error"
+  | "dim"
+  | "log";
+
+export function log(
+  level: Levels = "log",
+  message: string,
+  columns: number = 80,
+) {
+  if (level === "title") {
+    console.log("");
+    const halfEmpty = Math.ceil((columns - message.length) / 2);
+    console.log(
+      chalk.dim.bgWhite.black(
+        `${" ".repeat(halfEmpty)}${message}${" ".repeat(halfEmpty)}`,
+      ),
+    );
+    return;
+  }
+  if (level === "subtitle") {
+    console.log("");
+    console.log(chalk.bgWhite.black(message));
+    return;
+  }
+  if (level === "info") {
+    console.log(chalk.bold.blue(message));
+    return;
+  }
+  if (level === "warning") {
+    console.log(chalk.yellow(message));
+    return;
+  }
+  if (level === "error") {
+    console.log(chalk.bold.red(message));
+    return;
+  }
+  if (level === "dim") {
+    console.log(chalk.dim(message));
+    return;
+  }
+  console.log(message);
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function waitForSelectorAcrossNavigations(
+  page: PageWithCursor,
+  selector: string,
+  waitForUser: number = config.waitForUser,
+  waitBetweenPages: number = config.waitBetweenPages,
+): Promise<ElementHandle<Element>> {
+  log("log", "Wait for selector across navigations");
+
+  const deadline = Date.now() + waitForUser;
+
+  while (Date.now() < deadline) {
+    try {
+      const handle = await page
+        .locator(selector)
+        .setTimeout(waitBetweenPages)
+        .waitHandle();
+
+      if (handle) {
+        log("log", "Found element after navigations");
+        return handle;
+      }
+    } catch (err) {
+      if (err instanceof Error) {
+        const isTimeout = err.name === "TimeoutError";
+        const isContextGone =
+          /Execution context was destroyed|Cannot find context/i.test(
+            err.message,
+          );
+        log("dim", "Waiting for selector accross navigations…");
+        if (isTimeout || isContextGone) continue;
+      }
+
+      // Ignorable errors like `ProtocolError: Waiting for selector … failed: Protocol error (Runtime.callFunctionOn): Argument should belong to the same JavaScript world as target object`
+      // log("log", "Error: ", err);
+      // throw err;
+    }
+  }
+
+  log("error", "Timed out looking for element");
+  throw new Error(`Timed out waiting for ${selector}`);
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function typeWithNewlines(
+  page: PageWithCursor,
+  text: string,
+  options: KeyboardTypeOptions,
+  description: string,
+) {
+  log("log", `Typing "${description}"`);
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (i > 0) {
+      await page.keyboard.down("Shift");
+      await page.keyboard.press("Enter");
+      await page.keyboard.up("Shift");
+    }
+    if (lines[i]) {
+      await page.keyboard.type(lines[i], options);
+    }
+  }
+  await wait();
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function wait(timeout: number = config.justWait): Promise<void> {
+  log("dim", "Just wait…");
+  await new Promise((resolve) => setTimeout(resolve, timeout));
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function stale(reason: string = ""): Promise<void> {
+  log("error", `STALE${reason ? `: ${reason}` : ""}`);
+  await new Promise(() => {});
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function getElementHandle(
+  page: PageWithCursor,
+  selector: string,
+  description: string,
+  timeout: number = config.selectorTimeout,
+): Promise<ElementHandle<Element> | null> {
+  const handle = await page
+    .locator(selector)
+    .setTimeout(timeout)
+    .waitHandle()
+    .catch(() => {
+      log("error", `Handler for "${description}" not found`);
+      return null;
+    });
+
+  log("log", `Handler for "${description}" found`);
+  return handle;
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function getElementHandleWithin(
+  withinElementHandler: ElementHandle<Element> | null,
+  selector: string,
+  description: string,
+  timeout: number = config.selectorTimeout,
+): Promise<ElementHandle<Element> | null> {
+  if (!withinElementHandler) return null;
+
+  const handle = await withinElementHandler
+    .waitForSelector(selector, { timeout })
+    .catch(() => {
+      log("error", `Handler for "${description}" not found`);
+      return null;
+    });
+
+  if (handle) {
+    log("log", `Handler for "${description}" found`);
+  }
+  return handle;
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function click(
+  page: PageWithCursor,
+  selector: string,
+  description: string,
+): Promise<boolean> {
+  const clicked = await page
+    .locator(selector)
+    .setTimeout(config.selectorTimeout)
+    .click()
+    .then(() => {
+      log("log", `Clicked: "${description}"`);
+      return true;
+    })
+    .catch(() => {
+      log("error", `"${description}" not found`);
+      return false;
+    });
+
+  return clicked;
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function clickChildWithText(
+  page: PageWithCursor,
+  selector: string,
+  text: string,
+): Promise<boolean> {
+  if (!page) {
+    throw new Error("Page not initialized");
+  }
+
+  const result = await page.$$eval(
+    selector,
+    (elements, needle) => {
+      const normalizedNeedle = needle.trim().toLowerCase();
+      const target = elements.find((el) => {
+        const textContent = (el.textContent ?? "").trim();
+        console.log(`Text content: "${textContent}"`); // runs in browser
+        return textContent.toLowerCase().includes(normalizedNeedle);
+      });
+
+      if (!target) return { found: false };
+
+      const outerHTML = target.outerHTML;
+      (target as HTMLElement).click();
+      return { found: true, outerHTML };
+    },
+    text,
+  );
+
+  if (!result.found) {
+    log("error", `No item matches "${text}"`);
+    return false;
+  }
+
+  log("log", `Child element with text clicked: "${text}"`); // result.outerHTML
+  return true;
+}
+
+// ————————————————————————————————————————————————————————————————————————————————

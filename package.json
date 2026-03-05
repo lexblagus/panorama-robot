@@ -16,6 +16,7 @@
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
+    "chalk": "^5.6.2",
     "puppeteer-extra-plugin-click-and-wait": "^2.3.3",
     "puppeteer-real-browser": "^1.4.4"
   },
