@@ -1,0 +1,27 @@
+{
+  "name": "mr-robot",
+  "version": "0.0.1",
+  "description": "Bot to automate browser",
+  "license": "ISC",
+  "author": "Lexa Blagus <lexa@blag.us>",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc && node dist/index.js",
+    "watch": "concurrently -k \"tsc -w\" \"node --watch dist/index.js\"",
+    "predev": "tsc",
+    "start": "node dist/index.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "puppeteer-extra-plugin-click-and-wait": "^2.3.3",
+    "puppeteer-real-browser": "^1.4.4"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.35",
+    "concurrently": "^9.2.1",
+    "typescript": "^5.9.3"
+  }
+}
