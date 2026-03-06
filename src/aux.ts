@@ -1,3 +1,5 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import chalk from "chalk";
 import config from "./config.json" with { type: "json" };
 import type { PageWithCursor } from "puppeteer-real-browser";
@@ -26,7 +28,7 @@ export function log(
     console.log("");
     const halfEmpty = Math.ceil((columns - message.length) / 2);
     console.log(
-      chalk.dim.bgWhite.black(
+      chalk.bgWhite.black(
         `${" ".repeat(halfEmpty)}${message}${" ".repeat(halfEmpty)}`,
       ),
     );
@@ -54,6 +56,20 @@ export function log(
     return;
   }
   console.log(message);
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function wait(timeout: number = config.justWait): Promise<void> {
+  log("dim", "Just wait…");
+  await new Promise((resolve) => setTimeout(resolve, timeout));
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function stale(reason: string = ""): Promise<void> {
+  log("error", `STALE${reason ? `: ${reason}` : ""}`);
+  await new Promise(() => {});
 }
 
 // ————————————————————————————————————————————————————————————————————————————————
@@ -102,43 +118,6 @@ export async function waitForSelectorAcrossNavigations(
 
 // ————————————————————————————————————————————————————————————————————————————————
 
-export async function typeWithNewlines(
-  page: PageWithCursor,
-  text: string,
-  options: KeyboardTypeOptions,
-  description: string,
-) {
-  log("log", `Typing "${description}"`);
-  const lines = text.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    if (i > 0) {
-      await page.keyboard.down("Shift");
-      await page.keyboard.press("Enter");
-      await page.keyboard.up("Shift");
-    }
-    if (lines[i]) {
-      await page.keyboard.type(lines[i], options);
-    }
-  }
-  await wait();
-}
-
-// ————————————————————————————————————————————————————————————————————————————————
-
-export async function wait(timeout: number = config.justWait): Promise<void> {
-  log("dim", "Just wait…");
-  await new Promise((resolve) => setTimeout(resolve, timeout));
-}
-
-// ————————————————————————————————————————————————————————————————————————————————
-
-export async function stale(reason: string = ""): Promise<void> {
-  log("error", `STALE${reason ? `: ${reason}` : ""}`);
-  await new Promise(() => {});
-}
-
-// ————————————————————————————————————————————————————————————————————————————————
-
 export async function getElementHandle(
   page: PageWithCursor,
   selector: string,
@@ -149,12 +128,15 @@ export async function getElementHandle(
     .locator(selector)
     .setTimeout(timeout)
     .waitHandle()
-    .catch(() => {
+    .catch(async () => {
       log("error", `Handler for "${description}" not found`);
+      await stale("Error");
       return null;
     });
 
-  log("log", `Handler for "${description}" found`);
+  if (handle) {
+    log("log", `Handler for "${description}" found`);
+  }
   return handle;
 }
 
@@ -170,8 +152,9 @@ export async function getElementHandleWithin(
 
   const handle = await withinElementHandler
     .waitForSelector(selector, { timeout })
-    .catch(() => {
+    .catch(async () => {
       log("error", `Handler for "${description}" not found`);
+      await stale("Error");
       return null;
     });
 
@@ -196,8 +179,9 @@ export async function click(
       log("log", `Clicked: "${description}"`);
       return true;
     })
-    .catch(() => {
+    .catch(async () => {
       log("error", `"${description}" not found`);
+      await stale("Error");
       return false;
     });
 
@@ -236,11 +220,107 @@ export async function clickChildWithText(
 
   if (!result.found) {
     log("error", `No item matches "${text}"`);
+    await stale("Error");
     return false;
   }
 
   log("log", `Child element with text clicked: "${text}"`); // result.outerHTML
   return true;
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+type SaveDownloadedFileOptions = {
+  downloadDir?: string;
+  timeoutMs?: number;
+  pollMs?: number;
+};
+
+export async function saveDownloadedFile(
+  page: PageWithCursor,
+  saveAs: string,
+  triggerDownload: () => void | Promise<void>,
+  options: SaveDownloadedFileOptions = {},
+): Promise<string> {
+  const downloadDir = path.resolve(options.downloadDir ?? "media/downloads");
+  await fs.mkdir(downloadDir, { recursive: true });
+
+  const downloadSession = await page.target().createCDPSession();
+  await downloadSession.send("Page.setDownloadBehavior", {
+    behavior: "allow",
+    downloadPath: downloadDir,
+  });
+
+  const existingDownloads = new Set(await fs.readdir(downloadDir));
+  const downloadStart = Date.now();
+
+  await triggerDownload();
+
+  const deadline = Date.now() + (options.timeoutMs ?? config.uploadTimeout);
+  const pollMs = options.pollMs ?? 200;
+  let downloadedPath: string | null = null;
+
+  while (Date.now() < deadline) {
+    const entries = await fs.readdir(downloadDir);
+    for (const entry of entries) {
+      if (existingDownloads.has(entry) || entry.endsWith(".crdownload")) {
+        continue;
+      }
+      const fullPath = path.join(downloadDir, entry);
+      const stat = await fs.stat(fullPath).catch(() => null);
+      if (stat?.isFile() && stat.mtimeMs >= downloadStart) {
+        downloadedPath = fullPath;
+        break;
+      }
+    }
+    if (downloadedPath) break;
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
+
+  if (!downloadedPath) {
+    await stale("Download timed out");
+  }
+
+  const targetPath = path.isAbsolute(saveAs) ? saveAs : path.resolve(saveAs);
+  await fs.mkdir(path.dirname(targetPath), { recursive: true });
+
+  try {
+    await fs.rename(downloadedPath!, targetPath);
+  } catch (err) {
+    const error = err as NodeJS.ErrnoException;
+    if (error.code === "EXDEV") {
+      await fs.copyFile(downloadedPath!, targetPath);
+      await fs.unlink(downloadedPath!);
+    } else {
+      throw err;
+    }
+  }
+
+  log("info", `Saved image to "${targetPath}"`);
+  return targetPath;
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function typeWithNewlines(
+  page: PageWithCursor,
+  text: string,
+  options: KeyboardTypeOptions,
+  description: string,
+) {
+  log("log", `Typing "${description}"`);
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (i > 0) {
+      await page.keyboard.down("Shift");
+      await page.keyboard.press("Enter");
+      await page.keyboard.up("Shift");
+    }
+    if (lines[i]) {
+      await page.keyboard.type(lines[i], options);
+    }
+  }
+  await wait();
 }
 
 // ————————————————————————————————————————————————————————————————————————————————

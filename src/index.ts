@@ -9,6 +9,7 @@ import {
   getElementHandle,
   getElementHandleWithin,
   log,
+  saveDownloadedFile,
   stale,
   typeWithNewlines,
   wait,
@@ -102,8 +103,6 @@ async function main() {
   // ————————————————————————————————————————————————————————————————————————————————
   log("title", "JOBS");
 
-  let conversationIndex = 1;
-
   for (const [jobIndex, jobItem] of jobs.entries()) {
     await (async (job) => {
       if (job.active) {
@@ -136,7 +135,7 @@ async function main() {
         await click(page, selectorNewChatLink, "New chat button");
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-        if (job.image) {
+        if (job.generateImage) {
           log("subtitle", "Generate image");
 
           const selectorPlus1 = "button#composer-plus-btn";
@@ -232,8 +231,8 @@ async function main() {
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         log("subtitle", "Wait for reply");
-        const articleNumber = 2 * conversationIndex;
-        const selectorArticle = `article[data-testid="conversation-turn-${articleNumber}"]`; // data-turn="assistant"
+        const articleNumber = 2;
+        const selectorArticle = `article[data-testid="conversation-turn-${articleNumber}"]`;
         const handleCurrentArticle = await getElementHandle(
           page,
           selectorArticle,
@@ -241,7 +240,7 @@ async function main() {
         );
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-        if (job.image && job.saveAs) {
+        if (job.generateImage && job.saveAs) {
           log("subtitle", "Save image");
           const selectorDownloadButton =
             'button[aria-label="Download this image"]';
@@ -253,22 +252,19 @@ async function main() {
             config.generationTimeout
           );
 
-          if(!handleDownloadImage){
-            await stale('Download button not found');
+          if (!handleDownloadImage) {
+            await stale("Download button not found");
           }
+          await wait();
 
-          handleDownloadImage?.click();
-
-          // TODO: save downloaded file
-          //...
+          await saveDownloadedFile(page, job.saveAs, () =>
+            handleDownloadImage?.click(),
+          );
+          await wait();
         }
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-        // Continue next job…
-        log("log", "Wait step to finish");
-        // …
-
-        conversationIndex++;
+        log("log", "Job finished");
         await wait();
       } else {
         log("subtitle", `Job #${jobIndex + 1}: "${job.name}": NOT ACTIVE`);
