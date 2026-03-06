@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import chalk from "chalk";
-import config from "./config.json" with { type: "json" };
+import config from "../config.json" with { type: "json" };
 import type { PageWithCursor } from "puppeteer-real-browser";
 import type {
   ElementHandle,
@@ -11,9 +11,9 @@ import type {
 // ————————————————————————————————————————————————————————————————————————————————
 
 export type Levels =
-  | "title"
-  | "subtitle"
-  | "info"
+  | "H1"
+  | "H2"
+  | "H3"
   | "warning"
   | "error"
   | "dim"
@@ -24,7 +24,7 @@ export function log(
   message: string,
   columns: number = 80,
 ) {
-  if (level === "title") {
+  if (level === "H1") {
     console.log("");
     const halfEmpty = Math.ceil((columns - message.length) / 2);
     console.log(
@@ -34,12 +34,12 @@ export function log(
     );
     return;
   }
-  if (level === "subtitle") {
+  if (level === "H2") {
     console.log("");
     console.log(chalk.bgWhite.black(message));
     return;
   }
-  if (level === "info") {
+  if (level === "H3") {
     console.log(chalk.bold.blue(message));
     return;
   }
@@ -296,7 +296,7 @@ export async function saveDownloadedFile(
     }
   }
 
-  log("info", `Saved image to "${targetPath}"`);
+  log("H3", `Saved image to "${targetPath}"`);
   return targetPath;
 }
 
@@ -320,7 +320,6 @@ export async function typeWithNewlines(
       await page.keyboard.type(lines[i], options);
     }
   }
-  await wait();
 }
 
 // ————————————————————————————————————————————————————————————————————————————————

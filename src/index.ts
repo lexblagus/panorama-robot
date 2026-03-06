@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
 import { connect } from "puppeteer-real-browser";
 import type { PuppeteerExtraPlugin } from "puppeteer-extra";
-import config from "./config.json" with { type: "json" };
-import jobs from "./jobs.json" with { type: "json" };
+import config from "../config.json" with { type: "json" };
+import jobs from "../jobs.json" with { type: "json" };
 import {
   click,
   clickChildWithText,
@@ -34,7 +34,7 @@ const clickAndWait =
 
 async function main() {
   // ————————————————————————————————————————————————————————————————————————————————
-  log("title", "SETUP");
+  log("H1", "SETUP");
   const { page, browser } = await connect({
     args: [
       // "--start-maximized",
@@ -58,7 +58,7 @@ async function main() {
   log("log", "Initialized");
 
   // ————————————————————————————————————————————————————————————————————————————————
-  log("title", "OPEN");
+  log("H1", "OPEN");
   await page.goto(privateData.url, { waitUntil: "domcontentloaded" });
 
   log("log", "Dismiss cookies");
@@ -72,7 +72,7 @@ async function main() {
   }
 
   // ————————————————————————————————————————————————————————————————————————————————
-  log("title", "LOGIN");
+  log("H1", "LOGIN");
 
   const selectorLoginButton = "button[data-testid='login-button']";
   const handleLoginButton = await getElementHandle(
@@ -96,21 +96,28 @@ async function main() {
     "[data-testid='login-form'] button[type='submit']";
   await click(page, selectorContinueButton, "continue button");
 
-  log("info", "User: please fill MFA code");
+  log("H3", "User: please fill MFA code");
   const selectorLoggedIn = "[data-testid='accounts-profile-button']";
   await waitForSelectorAcrossNavigations(page, selectorLoggedIn);
 
   // ————————————————————————————————————————————————————————————————————————————————
-  log("title", "JOBS");
+  log("H1", "JOBS");
+  log("log", `Quantity: ${jobs.length}`);
 
   for (const [jobIndex, jobItem] of jobs.entries()) {
     await (async (job) => {
       if (job.active) {
-        log("subtitle", `Job #${jobIndex + 1}: "${job.name}"`);
+        log("H1", `Job #${jobIndex + 1}: "${job.name}"`);
+
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        log("H2", "New chat");
+        const selectorNewChatLink = "a[data-testid='create-new-chat-button']";
+        await click(page, selectorNewChatLink, "New chat button");
+        await wait();
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         if (job.model) {
-          log("log", "Model");
+          log("H2", "Model");
 
           // const selectorModelChooser = "button[data-testid='model-switcher-dropdown-button']";
           const selectorModelDropdownButton = "header button";
@@ -130,13 +137,8 @@ async function main() {
         }
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-        log("subtitle", "New chat");
-        const selectorNewChatLink = "a[data-testid='create-new-chat-button']";
-        await click(page, selectorNewChatLink, "New chat button");
-
-        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         if (job.generateImage) {
-          log("subtitle", "Generate image");
+          log("H2", "Generate image");
 
           const selectorPlus1 = "button#composer-plus-btn";
           await click(
@@ -161,12 +163,13 @@ async function main() {
         }
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-        if (job.uploads && job.uploads.length > 0) {
-          log("subtitle", "Upload files");
+        if (job.uploads) {
+          log("H2", "Upload files");
+          log("log", `Quantity: "${job.uploads.length}" files`);
 
-          for (const item of job.uploads) {
-            await (async (fileToUpload) => {
-              log("info", "Upload");
+          for (const [uploadIndex, uploadItem] of job.uploads.entries()) {
+          await (async (fileToUpload) => {
+              log("H3", `Upload #${uploadIndex + 1}`);
               log("log", `File "${fileToUpload}"`);
 
               const selectorPlus2 = "button#composer-plus-btn";
@@ -200,12 +203,12 @@ async function main() {
                 config.uploadTimeout,
               );
               await wait();
-            })(item);
+            })(uploadItem);
           }
         }
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-        log("subtitle", "Prompt");
+        log("H2", "Prompt");
         const selectorPrompt = "#prompt-textarea";
         const handlePromptTextbox = await getElementHandle(
           page,
@@ -222,15 +225,16 @@ async function main() {
           },
           "prompt text",
         );
+        await wait();
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-        log("subtitle", "Submit");
+        log("H2", "Submit");
         const selectorSubmitPrompt2 = "button#composer-submit-button";
         await click(page, selectorSubmitPrompt2, "Prompt submit button");
         await wait();
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-        log("subtitle", "Wait for reply");
+        log("H2", "Wait for reply");
         const articleNumber = 2;
         const selectorArticle = `article[data-testid="conversation-turn-${articleNumber}"]`;
         const handleCurrentArticle = await getElementHandle(
@@ -238,10 +242,11 @@ async function main() {
           selectorArticle,
           `conversation article #${articleNumber}`,
         );
+        await wait();
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         if (job.generateImage && job.saveAs) {
-          log("subtitle", "Save image");
+          log("H2", "Save image");
           const selectorDownloadButton =
             'button[aria-label="Download this image"]';
 
@@ -267,15 +272,14 @@ async function main() {
         log("log", "Job finished");
         await wait();
       } else {
-        log("subtitle", `Job #${jobIndex + 1}: "${job.name}": NOT ACTIVE`);
+        log("H2", `Job #${jobIndex + 1}: "${job.name}": NOT ACTIVE`);
       }
     })(jobItem);
   }
 
   // ————————————————————————————————————————————————————————————————————————————————
-  await stale('proccess finished');
   await browser.close();
-  log("title", "Done!");
+  log("H1", "Done!");
 }
 
 // ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
