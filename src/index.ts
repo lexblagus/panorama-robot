@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { connect } from "puppeteer-real-browser";
 import type { PuppeteerExtraPlugin } from "puppeteer-extra";
 import config from "../config.json" with { type: "json" };
-import jobs from "../jobs.json" with { type: "json" };
+import getJobs from "./jobs.js";
 import {
   click,
   clickChildWithText,
@@ -15,7 +15,7 @@ import {
   wait,
   waitForSelectorAcrossNavigations,
 } from "./aux.js";
-import chalk from "chalk";
+import type { Job } from "./jobs.js";
 
 // ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
 
@@ -102,13 +102,17 @@ async function main() {
 
   // ————————————————————————————————————————————————————————————————————————————————
   log("H1", "JOBS");
-  log("log", `Quantity: ${jobs.length}`);
 
-  for (const [jobIndex, jobItem] of jobs.entries()) {
-    await (async (job) => {
+  const jobs: Job[] = getJobs();
+  const activeJobsLength = jobs.filter(j => j.active).length;
+  log("log", `Quantity: ${activeJobsLength}/${jobs.length}`);
+  // log("dim", JSON.stringify(jobs, null, 2));
+
+  for (let jobIndex = 0; jobIndex < jobs.length; jobIndex++) {
+    await (async (job: Job) => {
+      log("H1", `Job ${jobIndex + 1}/${jobs.length}: "${job.name}" ${job.active ? '': 'NOT ACTIVE'}`);
+
       if (job.active) {
-        log("H1", `Job #${jobIndex + 1}: "${job.name}"`);
-
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         log("H2", "New chat");
         const selectorNewChatLink = "a[data-testid='create-new-chat-button']";
@@ -168,7 +172,7 @@ async function main() {
           log("log", `Quantity: "${job.uploads.length}" files`);
 
           for (const [uploadIndex, uploadItem] of job.uploads.entries()) {
-          await (async (fileToUpload) => {
+            await (async (fileToUpload) => {
               log("H3", `Upload #${uploadIndex + 1}`);
               log("log", `File "${fileToUpload}"`);
 
@@ -254,7 +258,7 @@ async function main() {
             handleCurrentArticle,
             selectorDownloadButton,
             "download image button",
-            config.generationTimeout
+            config.generationTimeout,
           );
 
           if (!handleDownloadImage) {
@@ -272,9 +276,8 @@ async function main() {
         log("log", "Job finished");
         await wait();
       } else {
-        log("H2", `Job #${jobIndex + 1}: "${job.name}": NOT ACTIVE`);
       }
-    })(jobItem);
+    })(jobs[jobIndex]);
   }
 
   // ————————————————————————————————————————————————————————————————————————————————
