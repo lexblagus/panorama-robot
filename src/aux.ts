@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import chalk from "chalk";
@@ -8,16 +9,9 @@ import type {
   KeyboardTypeOptions,
 } from "rebrowser-puppeteer-core";
 
-// ————————————————————————————————————————————————————————————————————————————————
+// ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
 
-export type Levels =
-  | "H1"
-  | "H2"
-  | "H3"
-  | "warning"
-  | "error"
-  | "dim"
-  | "log";
+export type Levels = "H1" | "H2" | "H3" | "warning" | "error" | "dim" | "log";
 
 export function log(
   level: Levels = "log",
@@ -56,6 +50,53 @@ export function log(
     return;
   }
   console.log(message);
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export function readFile(absPath: string): string {
+  return readFileSync(absPath, "utf8");
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export function getPromptBlocks(fullContents: string): string[] {
+  const lines = fullContents.split(/\r?\n/);
+  const blocks: string[] = [];
+  let current: string[] = [];
+
+  for (const line of lines) {
+    if (/^>(?:\s|$)/.test(line)) {
+      current.push(line.replace(/^>\s?/, ""));
+      continue;
+    }
+
+    if (current.length > 0) {
+      blocks.push(current.join("\n"));
+      current = [];
+    }
+  }
+
+  if (current.length > 0) {
+    blocks.push(current.join("\n"));
+  }
+
+  return blocks;
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function setInnerText(
+  handler: ElementHandle<Element> | null,
+  value: string,
+): Promise<void> {
+  if (!handler) return;
+  await handler.evaluate((el, nextValue) => {
+    const element = el as HTMLElement;
+    element.focus();
+    element.innerText = nextValue;
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  }, value);
 }
 
 // ————————————————————————————————————————————————————————————————————————————————
@@ -278,7 +319,7 @@ export async function saveDownloadedFile(
   }
 
   if (!downloadedPath) {
-    await stale("Download timed out");
+    await stale(`Download path not found: "${downloadedPath}"`);
   }
 
   const targetPath = path.isAbsolute(saveAs) ? saveAs : path.resolve(saveAs);
@@ -292,6 +333,7 @@ export async function saveDownloadedFile(
       await fs.copyFile(downloadedPath!, targetPath);
       await fs.unlink(downloadedPath!);
     } else {
+      await stale(`Error moving path: "${downloadedPath}" to "${targetPath}"`);
       throw err;
     }
   }

@@ -10,6 +10,7 @@ import {
   getElementHandleWithin,
   log,
   saveDownloadedFile,
+  setInnerText,
   stale,
   typeWithNewlines,
   wait,
@@ -106,11 +107,11 @@ async function main() {
   const jobs: Job[] = getJobs();
   const activeJobsLength = jobs.filter(j => j.active).length;
   log("log", `Quantity: ${activeJobsLength}/${jobs.length}`);
-  // log("dim", JSON.stringify(jobs, null, 2));
 
   for (let jobIndex = 0; jobIndex < jobs.length; jobIndex++) {
     await (async (job: Job) => {
       log("H1", `Job ${jobIndex + 1}/${jobs.length}: "${job.name}" ${job.active ? '': 'NOT ACTIVE'}`);
+      // log("dim", JSON.stringify(job.prompt, null, 2));
 
       if (job.active) {
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
@@ -123,7 +124,6 @@ async function main() {
         if (job.model) {
           log("H2", "Model");
 
-          // const selectorModelChooser = "button[data-testid='model-switcher-dropdown-button']";
           const selectorModelDropdownButton = "header button";
           await click(
             page,
@@ -219,16 +219,7 @@ async function main() {
           selectorPrompt,
           "prompt textbox",
         );
-
-        await handlePromptTextbox?.focus();
-        await typeWithNewlines(
-          page,
-          job.prompt,
-          {
-            delay: config.typingDelay,
-          },
-          "prompt text",
-        );
+        await setInnerText(handlePromptTextbox, job.prompt);
         await wait();
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
@@ -251,6 +242,7 @@ async function main() {
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         if (job.generateImage && job.saveAs) {
           log("H2", "Save image");
+          log("log", `To "${job.saveAs}"`);
           const selectorDownloadButton =
             'button[aria-label="Download this image"]';
 
