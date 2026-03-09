@@ -18,6 +18,8 @@ export type Job = {
   uploads?: string[];
   saveAs?: string;
   model?: string;
+  onBeforeJob?: (job: Job) => Promise<void>;
+  onAfterJob?: (job: Job) => Promise<void>;
 };
 
 // ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
@@ -42,11 +44,11 @@ export default (): Job[] => {
 
   const base: Job = {
     name: "Untitled",
-    active: true,
+    active: false,
     model: "Thinking",
     generateImage: true,
     uploads: [],
-    prompt: config.jobs.wip,
+    prompt: "This is a work in progress. Please don't do anything.",
     saveAs: saveAs(getFilename("base")),
   };
 
@@ -76,25 +78,38 @@ export default (): Job[] => {
   const master = {
     ...base,
     name: "master",
-    // active: false,
+    active: true,
     prompt: prompts.master,
     saveAs: saveAs(masterFile),
+    onBeforeJob: async () => {
+      log("warning", "onBeforeJob");
+      return Promise.resolve();
+    },
+    onAfterJob: async () => {
+      log("warning", "onAfterJob");
+      return Promise.resolve();
+    },
   };
   jobs.push(master);
 
   for (let pass = 0; pass < passes; pass++) {
     // for getFilename order matters for the mutable index
     const tile1File = getFilename("tile1");
+    const tile2File = getFilename("tile2"); // placeholder
     const tile3File = getFilename("tile3");
+    const tile4File = getFilename("tile4"); // placeholder
     const tile5File = getFilename("tile5");
+    const tile6File = getFilename("tile6"); // placeholder
     const tile7File = getFilename("tile7");
+    const tile8File = getFilename("tile8"); // placeholder
     const tile9File = getFilename("tile9");
 
-    // Tiles
+    // Primary tiles
 
     const tile5 = {
       ...base,
       name: `Tile 5 pass ${pass + 1}`,
+      // active: true,
       prompt: prompts.tile5
         .replace("tile5-r1.png", config.jobs.R1.tile5 + config.jobs.imageSuffix)
         .replace("master.png", masterFile)
@@ -116,6 +131,22 @@ export default (): Job[] => {
       uploads: [uploadR1("tile1"), tile5.saveAs],
     };
 
+    const tile9 = {
+      ...base,
+      name: `Tile 9 pass ${pass + 1}`,
+      // active: false,
+      prompt: prompts.tile9
+        .replace("tile9-r1.png", config.jobs.R1.tile9 + config.jobs.imageSuffix)
+        .replace("tile5ruler.png", tile5File)
+        .replace("tile8-right-edge.png", config.jobs.notProvided),
+      saveAs: saveAs(tile9File),
+      uploads: [uploadR1("tile9"), tile5.saveAs],
+    };
+
+    jobs.push(...[tile5, tile1, tile9]);
+
+    // Secondary tiles
+
     const tile3 = {
       ...base,
       name: `Tile 3 pass ${pass + 1}`,
@@ -130,7 +161,7 @@ export default (): Job[] => {
     const tile7 = {
       ...base,
       name: `Tile 7 pass ${pass + 1}`,
-      // active: false,
+      // active: true,
       prompt: prompts.tile7
         .replace("tile7-r1.png", config.jobs.R1.tile7 + config.jobs.imageSuffix)
         .replace("tile5ruler.png", tile5File)
@@ -139,19 +170,11 @@ export default (): Job[] => {
       uploads: [uploadR1("tile7"), tile5.saveAs],
     };
 
-    const tile9 = {
-      ...base,
-      name: `Tile 9 pass ${pass + 1}`,
-      // active: false,
-      prompt: prompts.tile9
-        .replace("tile9-r1.png", config.jobs.R1.tile9 + config.jobs.imageSuffix)
-        .replace("tile5ruler.png", tile5File)
-        .replace("tile8-right-edge.png", config.jobs.notProvided),
-      saveAs: saveAs(tile9File),
-      uploads: [uploadR1("tile9"), tile5.saveAs],
-    };
+    jobs.push(...[tile3, tile7]);
 
-    jobs.push(...[tile5, tile1, tile3, tile7, tile9]);
+    // Tertiary tiles
+
+    // ...
   }
 
   return jobs;

@@ -105,15 +105,25 @@ async function main() {
   log("H1", "JOBS");
 
   const jobs: Job[] = getJobs();
-  const activeJobsLength = jobs.filter(j => j.active).length;
+  const activeJobsLength = jobs.filter((j) => j.active).length;
   log("log", `Quantity: ${activeJobsLength}/${jobs.length}`);
 
   for (let jobIndex = 0; jobIndex < jobs.length; jobIndex++) {
     await (async (job: Job) => {
-      log("H1", `Job ${jobIndex + 1}/${jobs.length}: "${job.name}" ${job.active ? '': 'NOT ACTIVE'}`);
+      log(
+        "H1",
+        `Job ${jobIndex + 1}/${jobs.length}: "${job.name}" ${job.active ? "" : "NOT ACTIVE"}`,
+      );
       // log("dim", JSON.stringify(job.prompt, null, 2));
 
       if (job.active) {
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        if (job.onBeforeJob) {
+          log("H2", "Before job");
+          await job.onBeforeJob(job);
+          await wait();
+        }
+
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         log("H2", "New chat");
         const selectorNewChatLink = "a[data-testid='create-new-chat-button']";
@@ -219,7 +229,16 @@ async function main() {
           selectorPrompt,
           "prompt textbox",
         );
-        await setInnerText(handlePromptTextbox, job.prompt);
+        // await setInnerText(handlePromptTextbox, job.prompt);
+        await handlePromptTextbox?.focus();
+        await typeWithNewlines(
+          page,
+          job.prompt,
+          {
+            delay: config.bot.typingDelay,
+          },
+          "prompt text",
+        );
         await wait();
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
@@ -265,8 +284,16 @@ async function main() {
         }
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
+        if (job.onAfterJob) {
+          log("H2", "After job");
+          await job.onAfterJob(job);
+          await wait();
+        }
+
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         log("log", "Job finished");
         await wait();
+        // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
       } else {
       }
     })(jobs[jobIndex]);

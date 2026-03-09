@@ -67,7 +67,7 @@ export function getPromptBlocks(fullContents: string): string[] {
 
   for (const line of lines) {
     if (/^>(?:\s|$)/.test(line)) {
-      current.push(line.replace(/^>\s?/, ""));
+      current.push(line.replace(/^>\s?/, "\n"));
       continue;
     }
 
@@ -96,7 +96,7 @@ export function getFilename(
     const filename = [
       generationPrefix,
       "-",
-      fileIndex,
+      String(fileIndex).padStart(3, "0"),
       "-",
       interfix,
       imageSuffix,
@@ -106,6 +106,8 @@ export function getFilename(
   };
 }
 
+// ————————————————————————————————————————————————————————————————————————————————
+
 export function saveAs(
   absolutePathPrefix: string,
   generatedFolder: string,
@@ -113,6 +115,8 @@ export function saveAs(
   return (filename: string) =>
     [absolutePathPrefix, generatedFolder, filename].join("/");
 }
+
+// ————————————————————————————————————————————————————————————————————————————————
 
 export function uploadR1<T extends Record<string, string>>(
   absolutePathPrefix: string,
@@ -134,7 +138,15 @@ export async function setInnerText(
   await handler.evaluate((el, nextValue) => {
     const element = el as HTMLElement;
     element.focus();
-    element.innerText = nextValue;
+    const fragment = document.createDocumentFragment();
+    const lines = nextValue.split(/\r?\n/);
+    lines.forEach((line, index) => {
+      if (index > 0) {
+        fragment.appendChild(document.createElement("br"));
+      }
+      fragment.appendChild(document.createTextNode(line));
+    });
+    element.replaceChildren(fragment);
     element.dispatchEvent(new Event("input", { bubbles: true }));
   }, value);
 }
