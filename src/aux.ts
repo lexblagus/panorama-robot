@@ -86,6 +86,46 @@ export function getPromptBlocks(fullContents: string): string[] {
 
 // ————————————————————————————————————————————————————————————————————————————————
 
+export function getFilename(
+  generationPrefix: string,
+  imageSuffix: string,
+  initialFileIndex: number,
+): (interfix: string) => string {
+  let fileIndex = initialFileIndex;
+  return (interfix: string) => {
+    const filename = [
+      generationPrefix,
+      "-",
+      fileIndex,
+      "-",
+      interfix,
+      imageSuffix,
+    ].join("");
+    fileIndex++;
+    return filename;
+  };
+}
+
+export function saveAs(
+  absolutePathPrefix: string,
+  generatedFolder: string,
+): (filename: string) => string {
+  return (filename: string) =>
+    [absolutePathPrefix, generatedFolder, filename].join("/");
+}
+
+export function uploadR1<T extends Record<string, string>>(
+  absolutePathPrefix: string,
+  refsR1Folder: string,
+  imageSuffix: string,
+  r1: T,
+): (tile: keyof T) => string {
+  return (tile: keyof T) =>
+    [absolutePathPrefix, refsR1Folder, r1[tile] + imageSuffix].join("/");
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
 export async function setInnerText(
   handler: ElementHandle<Element> | null,
   value: string,
@@ -101,7 +141,9 @@ export async function setInnerText(
 
 // ————————————————————————————————————————————————————————————————————————————————
 
-export async function wait(timeout: number = config.justWait): Promise<void> {
+export async function wait(
+  timeout: number = config.bot.justWait,
+): Promise<void> {
   log("dim", "Just wait…");
   await new Promise((resolve) => setTimeout(resolve, timeout));
 }
@@ -118,8 +160,8 @@ export async function stale(reason: string = ""): Promise<void> {
 export async function waitForSelectorAcrossNavigations(
   page: PageWithCursor,
   selector: string,
-  waitForUser: number = config.waitForUser,
-  waitBetweenPages: number = config.waitBetweenPages,
+  waitForUser: number = config.bot.waitForUser,
+  waitBetweenPages: number = config.bot.waitBetweenPages,
 ): Promise<ElementHandle<Element>> {
   log("log", "Wait for selector across navigations");
 
@@ -163,7 +205,7 @@ export async function getElementHandle(
   page: PageWithCursor,
   selector: string,
   description: string,
-  timeout: number = config.selectorTimeout,
+  timeout: number = config.bot.selectorTimeout,
 ): Promise<ElementHandle<Element> | null> {
   const handle = await page
     .locator(selector)
@@ -187,7 +229,7 @@ export async function getElementHandleWithin(
   withinElementHandler: ElementHandle<Element> | null,
   selector: string,
   description: string,
-  timeout: number = config.selectorTimeout,
+  timeout: number = config.bot.selectorTimeout,
 ): Promise<ElementHandle<Element> | null> {
   if (!withinElementHandler) return null;
 
@@ -214,7 +256,7 @@ export async function click(
 ): Promise<boolean> {
   const clicked = await page
     .locator(selector)
-    .setTimeout(config.selectorTimeout)
+    .setTimeout(config.bot.selectorTimeout)
     .click()
     .then(() => {
       log("log", `Clicked: "${description}"`);
@@ -297,7 +339,7 @@ export async function saveDownloadedFile(
 
   await triggerDownload();
 
-  const deadline = Date.now() + (options.timeoutMs ?? config.uploadTimeout);
+  const deadline = Date.now() + (options.timeoutMs ?? config.bot.uploadTimeout);
   const pollMs = options.pollMs ?? 200;
   let downloadedPath: string | null = null;
 

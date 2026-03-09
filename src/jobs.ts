@@ -1,5 +1,12 @@
 import config from "../config.json" with { type: "json" };
-import { getPromptBlocks, log, readFile } from "./aux.js";
+import {
+  getFilename as createGetFilename,
+  getPromptBlocks,
+  log,
+  readFile,
+  saveAs as createSaveAs,
+  uploadR1 as createUploadR1,
+} from "./aux.js";
 
 // ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
 
@@ -15,41 +22,23 @@ export type Job = {
 
 // ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
 
-let fileIndex = config.initialFileIndex; // <!> IMPORTANT: so you do not overwrite previous images
-
-// ————————————————————————————————————————————————————————————————————————————————
-
-const getFilename = (interfix: string) => {
-  const filename = [
-    config.generationPrefix,
-    "-",
-    fileIndex,
-    "-",
-    interfix,
-    config.imageSuffix,
-  ].join("");
-  fileIndex++;
-  return filename;
-};
-
-// ————————————————————————————————————————————————————————————————————————————————
-
-const saveAs = (filename: string) =>
-  [config.absolutePathPrefix, config.generatedFolder, filename].join("/");
-
-// ————————————————————————————————————————————————————————————————————————————————
-
-const uploadR1 = (tile: keyof typeof config.R1) =>
-  [
-    config.absolutePathPrefix,
-    config.refsR1Folder,
-    config.R1[tile] + config.imageSuffix,
-  ].join("/");
-
-// ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
-
 export default (): Job[] => {
-  const passes = config.passes;
+  const getFilename = createGetFilename(
+    config.jobs.generationPrefix,
+    config.jobs.imageSuffix,
+    config.jobs.initialFileIndex,
+  );
+  const saveAs = createSaveAs(
+    config.jobs.absolutePathPrefix,
+    config.jobs.generatedFolder,
+  );
+  const uploadR1 = createUploadR1(
+    config.jobs.absolutePathPrefix,
+    config.jobs.refsR1Folder,
+    config.jobs.imageSuffix,
+    config.jobs.R1,
+  );
+  const passes = config.jobs.passes;
 
   const base: Job = {
     name: "Untitled",
@@ -57,15 +46,15 @@ export default (): Job[] => {
     model: "Thinking",
     generateImage: true,
     uploads: [],
-    prompt: config.wip,
+    prompt: config.jobs.wip,
     saveAs: saveAs(getFilename("base")),
   };
 
   const getPromptFilename = (fileInterfix: string) =>
     [
-      config.absolutePathPrefix,
-      config.promptsFolder,
-      [fileInterfix, config.mdSuffix].join(""),
+      config.jobs.absolutePathPrefix,
+      config.jobs.promptsFolder,
+      [fileInterfix, config.jobs.mdSuffix].join(""),
     ].join("/");
 
   const prompts = {
@@ -107,10 +96,10 @@ export default (): Job[] => {
       ...base,
       name: `Tile 5 pass ${pass + 1}`,
       prompt: prompts.tile5
-        .replace("tile5-r1.png", config.R1.tile5 + config.imageSuffix)
+        .replace("tile5-r1.png", config.jobs.R1.tile5 + config.jobs.imageSuffix)
         .replace("master.png", masterFile)
-        // .replace("master.png", config.notProvided)
-        .replace("tile4-6-bridge.png", config.notProvided),
+        // .replace("master.png", config.jobs.notProvided)
+        .replace("tile4-6-bridge.png", config.jobs.notProvided),
       saveAs: saveAs(tile5File),
       uploads: [uploadR1("tile5"), master.saveAs],
     };
@@ -120,9 +109,9 @@ export default (): Job[] => {
       name: `Tile 1 pass ${pass + 1}`,
       // active: false,
       prompt: prompts.tile1
-        .replace("tile1-r1.png", config.R1.tile1 + config.imageSuffix)
+        .replace("tile1-r1.png", config.jobs.R1.tile1 + config.jobs.imageSuffix)
         .replace("tile5ruler.png", tile5File)
-        .replace("tile2-left-edge.png", config.notProvided),
+        .replace("tile2-left-edge.png", config.jobs.notProvided),
       saveAs: saveAs(tile1File),
       uploads: [uploadR1("tile1"), tile5.saveAs],
     };
@@ -131,9 +120,9 @@ export default (): Job[] => {
       ...base,
       name: `Tile 3 pass ${pass + 1}`,
       prompt: prompts.tile3
-        .replace("tile3-r1.png", config.R1.tile3 + config.imageSuffix)
+        .replace("tile3-r1.png", config.jobs.R1.tile3 + config.jobs.imageSuffix)
         .replace("tile5ruler.png", tile5File)
-        .replace("tile2-4-bridge.png", config.notProvided),
+        .replace("tile2-4-bridge.png", config.jobs.notProvided),
       saveAs: saveAs(tile3File),
       uploads: [uploadR1("tile3"), tile5.saveAs],
     };
@@ -143,9 +132,9 @@ export default (): Job[] => {
       name: `Tile 7 pass ${pass + 1}`,
       // active: false,
       prompt: prompts.tile7
-        .replace("tile7-r1.png", config.R1.tile7 + config.imageSuffix)
+        .replace("tile7-r1.png", config.jobs.R1.tile7 + config.jobs.imageSuffix)
         .replace("tile5ruler.png", tile5File)
-        .replace("tile6-8-bridge.png", config.notProvided),
+        .replace("tile6-8-bridge.png", config.jobs.notProvided),
       saveAs: saveAs(tile7File),
       uploads: [uploadR1("tile7"), tile5.saveAs],
     };
@@ -155,9 +144,9 @@ export default (): Job[] => {
       name: `Tile 9 pass ${pass + 1}`,
       // active: false,
       prompt: prompts.tile9
-        .replace("tile9-r1.png", config.R1.tile9 + config.imageSuffix)
+        .replace("tile9-r1.png", config.jobs.R1.tile9 + config.jobs.imageSuffix)
         .replace("tile5ruler.png", tile5File)
-        .replace("tile8-right-edge.png", config.notProvided),
+        .replace("tile8-right-edge.png", config.jobs.notProvided),
       saveAs: saveAs(tile9File),
       uploads: [uploadR1("tile9"), tile5.saveAs],
     };

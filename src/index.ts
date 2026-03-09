@@ -49,7 +49,7 @@ async function main() {
     },
     plugins: [clickAndWait()],
     customConfig: {
-      chromePath: config.chromePath,
+      chromePath: config.bot.chromePath,
     },
   });
 
@@ -90,7 +90,7 @@ async function main() {
   await getElementHandle(page, selectorEmailTextbox, "Email textbox");
 
   await page.type(selectorEmailTextbox, privateData.id, {
-    delay: config.typingDelay,
+    delay: config.bot.typingDelay,
   });
 
   const selectorContinueButton =
@@ -204,7 +204,7 @@ async function main() {
                 page,
                 selectorSubmitPrompt1,
                 "submit button re-enabled",
-                config.uploadTimeout,
+                config.bot.uploadTimeout,
               );
               await wait();
             })(uploadItem);
@@ -250,7 +250,7 @@ async function main() {
             handleCurrentArticle,
             selectorDownloadButton,
             "download image button",
-            config.generationTimeout,
+            config.bot.generationTimeout,
           );
 
           if (!handleDownloadImage) {
