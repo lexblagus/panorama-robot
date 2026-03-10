@@ -67,7 +67,7 @@ export function getPromptBlocks(fullContents: string): string[] {
 
   for (const line of lines) {
     if (/^>(?:\s|$)/.test(line)) {
-      current.push(line.replace(/^>\s?/, "\n"));
+      current.push(line.replace(/^>\s?/, ""));
       continue;
     }
 
