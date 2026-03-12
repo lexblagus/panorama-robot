@@ -54,6 +54,35 @@ export function log(
 
 // ————————————————————————————————————————————————————————————————————————————————
 
+export async function withRetries<T>(
+  fn: () => Promise<T>,
+  attempts: number = config.bot.tryAgainAttempts,
+  delayMs: number = config.bot.tryAgainDelayBetween,
+): Promise<T> {
+  const maxAttempts = Math.max(1, attempts);
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if(attempt > 1){
+      log("warning", `Atempt #${attempt}…`);
+    }
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+  }
+
+  log("error", `ERROR: '${lastError}'`);
+  await stale(String(lastError));
+  throw lastError;
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
 export function readFile(absPath: string): string {
   return readFileSync(absPath, "utf8");
 }
@@ -134,21 +163,25 @@ export async function setInnerText(
   handler: ElementHandle<Element> | null,
   value: string,
 ): Promise<void> {
-  if (!handler) return;
-  await handler.evaluate((el, nextValue) => {
-    const element = el as HTMLElement;
-    element.focus();
-    const fragment = document.createDocumentFragment();
-    const lines = nextValue.split(/\r?\n/);
-    lines.forEach((line, index) => {
-      if (index > 0) {
-        fragment.appendChild(document.createElement("br"));
-      }
-      fragment.appendChild(document.createTextNode(line));
-    });
-    element.replaceChildren(fragment);
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-  }, value);
+  if (!handler) {
+    throw new Error(`Handler not found`);
+  }
+  await withRetries(async () => {
+    await handler.evaluate((el, nextValue) => {
+      const element = el as HTMLElement;
+      element.focus();
+      const fragment = document.createDocumentFragment();
+      const lines = nextValue.split(/\r?\n/);
+      lines.forEach((line, index) => {
+        if (index > 0) {
+          fragment.appendChild(document.createElement("br"));
+        }
+        fragment.appendChild(document.createTextNode(line));
+      });
+      element.replaceChildren(fragment);
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+    }, value);
+  });
 }
 
 // ————————————————————————————————————————————————————————————————————————————————
@@ -181,10 +214,9 @@ export async function waitForSelectorAcrossNavigations(
 
   while (Date.now() < deadline) {
     try {
-      const handle = await page
-        .locator(selector)
-        .setTimeout(waitBetweenPages)
-        .waitHandle();
+      const handle = await withRetries(() =>
+        page.locator(selector).setTimeout(waitBetweenPages).waitHandle(),
+      );
 
       if (handle) {
         log("log", "Found element after navigations");
@@ -207,8 +239,8 @@ export async function waitForSelectorAcrossNavigations(
     }
   }
 
-  log("error", "Timed out looking for element");
-  throw new Error(`Timed out waiting for ${selector}`);
+  // log("error", "Timed out looking for element");
+  throw new Error(`Timed out waiting for "${selector}"`);
 }
 
 // ————————————————————————————————————————————————————————————————————————————————
@@ -219,15 +251,13 @@ export async function getElementHandle(
   description: string,
   timeout: number = config.bot.selectorTimeout,
 ): Promise<ElementHandle<Element> | null> {
-  const handle = await page
-    .locator(selector)
-    .setTimeout(timeout)
-    .waitHandle()
-    .catch(async () => {
-      log("error", `Handler for "${description}" not found`);
-      await stale("Error");
-      return null;
-    });
+  const handle = await withRetries(async () => {
+    const found = await page.locator(selector).setTimeout(timeout).waitHandle();
+    if (!found) {
+      throw new Error(`Handler for "${description}" not found`);
+    }
+    return found;
+  });
 
   if (handle) {
     log("log", `Handler for "${description}" found`);
@@ -245,13 +275,15 @@ export async function getElementHandleWithin(
 ): Promise<ElementHandle<Element> | null> {
   if (!withinElementHandler) return null;
 
-  const handle = await withinElementHandler
-    .waitForSelector(selector, { timeout })
-    .catch(async () => {
-      log("error", `Handler for "${description}" not found`);
-      await stale("Error");
-      return null;
+  const handle = await withRetries(async () => {
+    const found = await withinElementHandler.waitForSelector(selector, {
+      timeout,
     });
+    if (!found) {
+      throw new Error(`Handler for "${description}" not found`);
+    }
+    return found;
+  });
 
   if (handle) {
     log("log", `Handler for "${description}" found`);
@@ -266,21 +298,11 @@ export async function click(
   selector: string,
   description: string,
 ): Promise<boolean> {
-  const clicked = await page
-    .locator(selector)
-    .setTimeout(config.bot.selectorTimeout)
-    .click()
-    .then(() => {
-      log("log", `Clicked: "${description}"`);
-      return true;
-    })
-    .catch(async () => {
-      log("error", `"${description}" not found`);
-      await stale("Error");
-      return false;
-    });
-
-  return clicked;
+  await withRetries(() =>
+    page.locator(selector).setTimeout(config.bot.selectorTimeout).click(),
+  );
+  log("log", `Clicked: "${description}"`);
+  return true;
 }
 
 // ————————————————————————————————————————————————————————————————————————————————
@@ -294,30 +316,30 @@ export async function clickChildWithText(
     throw new Error("Page not initialized");
   }
 
-  const result = await page.$$eval(
-    selector,
-    (elements, needle) => {
-      const normalizedNeedle = needle.trim().toLowerCase();
-      const target = elements.find((el) => {
-        const textContent = (el.textContent ?? "").trim();
-        console.log(`Text content: "${textContent}"`); // runs in browser
-        return textContent.toLowerCase().includes(normalizedNeedle);
-      });
+  await withRetries(async () => {
+    const result = await page.$$eval(
+      selector,
+      (elements, needle) => {
+        const normalizedNeedle = needle.trim().toLowerCase();
+        const target = elements.find((el) => {
+          const textContent = (el.textContent ?? "").trim();
+          console.log(`Text content: "${textContent}"`); // runs in browser
+          return textContent.toLowerCase().includes(normalizedNeedle);
+        });
 
-      if (!target) return { found: false };
+        if (!target) return { found: false };
 
-      const outerHTML = target.outerHTML;
-      (target as HTMLElement).click();
-      return { found: true, outerHTML };
-    },
-    text,
-  );
+        const outerHTML = target.outerHTML;
+        (target as HTMLElement).click();
+        return { found: true, outerHTML };
+      },
+      text,
+    );
 
-  if (!result.found) {
-    log("error", `No item matches "${text}"`);
-    await stale("Error");
-    return false;
-  }
+    if (!result.found) {
+      throw new Error(`No item matches "${text}"`);
+    }
+  });
 
   log("log", `Child element with text clicked: "${text}"`); // result.outerHTML
   return true;
@@ -373,7 +395,8 @@ export async function saveDownloadedFile(
   }
 
   if (!downloadedPath) {
-    await stale(`Download path not found: "${downloadedPath}"`);
+    // await stale(`Download path not found: "${downloadedPath}"`);
+    throw new Error(`Download path not found: "${downloadedPath}"`);
   }
 
   const targetPath = path.isAbsolute(saveAs) ? saveAs : path.resolve(saveAs);
@@ -387,8 +410,9 @@ export async function saveDownloadedFile(
       await fs.copyFile(downloadedPath!, targetPath);
       await fs.unlink(downloadedPath!);
     } else {
-      await stale(`Error moving path: "${downloadedPath}" to "${targetPath}"`);
-      throw err;
+      // await stale(`Error moving path: "${downloadedPath}" to "${targetPath}"`);
+      // throw err;
+      throw new Error(`Error moving path: "${downloadedPath}" to "${targetPath}"`);
     }
   }
 
