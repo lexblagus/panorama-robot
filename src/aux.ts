@@ -119,15 +119,15 @@ export function getFilename(
   generationPrefix: string,
   imageSuffix: string,
   initialFileIndex: number,
-): (interfix: string) => string {
+): (interfix: string, sample?: number, variation?: number) => string {
   let fileIndex = initialFileIndex;
-  return (interfix: string) => {
+  return (interfix: string, sample?: number, variation?: number) => {
     const filename = [
       generationPrefix,
-      "-",
-      String(fileIndex).padStart(3, "0"),
-      "-",
-      interfix,
+      `-${String(fileIndex).padStart(3, "0")}`,
+      sample ? `-${String(sample).padStart(2, "0")}` : '',
+      variation ? `-${String(variation).padStart(2, "0")}`: '',
+      `-${interfix}`,
       imageSuffix,
     ].join("");
     fileIndex++;

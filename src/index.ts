@@ -291,9 +291,19 @@ async function main() {
           const selectorDownloadButton =
             'button[aria-label="Download this image"]';
 
+          // TODO: "too quickly / error, try again" and "I prefer this response"
+
           const handleDownloadImage = await withRetries(() =>
+            /*
             getElementHandleWithin(
               handleCurrentArticle,
+              selectorDownloadButton,
+              "download image button",
+              config.bot.generationTimeout,
+            ),
+            */
+            getElementHandle(
+              page,
               selectorDownloadButton,
               "download image button",
               config.bot.generationTimeout,
