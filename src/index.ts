@@ -7,7 +7,6 @@ import {
   click,
   clickChildWithText,
   getElementHandle,
-  getElementHandleWithin,
   log,
   saveDownloadedFile,
   setInnerText,
@@ -16,17 +15,11 @@ import {
   withRetries,
   wait,
   waitForSelectorAcrossNavigations,
+  getHandlerWithText,
 } from "./aux.js";
 import type { Job } from "./jobs.js";
 
 // ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
-
-const privateData = {
-  url: "https://chatgpt.com",
-  id: "lex@blag.us",
-};
-
-// ————————————————————————————————————————————————————————————————————————————————
 
 const require = createRequire(import.meta.url);
 const clickAndWait =
@@ -61,15 +54,13 @@ async function main() {
 
   // ————————————————————————————————————————————————————————————————————————————————
   log("H1", "OPEN");
-  await page.goto(privateData.url, { waitUntil: "domcontentloaded" });
+  await page.goto(config.service.url, { waitUntil: "domcontentloaded" });
 
   log("log", "Dismiss cookies");
-  const handleCookiesCloseButton = await withRetries(() =>
-    getElementHandle(
-      page,
-      "button[data-testid='close-button']",
-      "cookies close button",
-    ),
+  const handleCookiesCloseButton = await getElementHandle(
+    page,
+    "button[data-testid='close-button']",
+    "cookies close button",
   );
   if (handleCookiesCloseButton) {
     await handleCookiesCloseButton.click();
@@ -79,8 +70,10 @@ async function main() {
   log("H1", "LOGIN");
 
   const selectorLoginButton = "button[data-testid='login-button']";
-  const handleLoginButton = await withRetries(() =>
-    getElementHandle(page, selectorLoginButton, "login button"),
+  const handleLoginButton = await getElementHandle(
+    page,
+    selectorLoginButton,
+    "login button",
   );
 
   if (handleLoginButton) {
@@ -90,25 +83,21 @@ async function main() {
 
   // const selectorEmailTextbox = "input#email";
   const selectorEmailTextbox = "input[type='email']";
-  await withRetries(() =>
-    getElementHandle(page, selectorEmailTextbox, "Email textbox"),
-  );
+  await getElementHandle(page, selectorEmailTextbox, "Email textbox");
 
-  await page.type(selectorEmailTextbox, privateData.id, {
+  await page.type(selectorEmailTextbox, config.service.loginEmail, {
     delay: config.bot.typingDelay,
   });
 
   const selectorContinueButton =
     "[data-testid='login-form'] button[type='submit']";
-  await withRetries(() =>
-    click(page, selectorContinueButton, "continue button"),
-  );
+  await click(page, selectorContinueButton, "continue button");
+
+  await wait();
 
   log("H3", "User: please fill MFA code");
   const selectorLoggedIn = "[data-testid='accounts-profile-button']";
-  await withRetries(() =>
-    waitForSelectorAcrossNavigations(page, selectorLoggedIn),
-  );
+  await waitForSelectorAcrossNavigations(page, selectorLoggedIn);
 
   // ————————————————————————————————————————————————————————————————————————————————
   log("H1", "JOBS");
@@ -135,10 +124,9 @@ async function main() {
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         log("H2", "New chat");
-        const selectorNewChatLink = "a[data-testid='create-new-chat-button']";
-        await withRetries(() =>
-          click(page, selectorNewChatLink, "New chat button"),
-        );
+        
+        const selectorNewChatLink = "aside a[data-testid='create-new-chat-button']";
+        await click(page, selectorNewChatLink, "New chat button");
         await wait();
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
@@ -149,16 +137,12 @@ async function main() {
           // const selectorModelDropdownButton = "header button";
           const selectorModelDropdownButton =
             'button[data-testid="model-switcher-dropdown-button"]';
-          await withRetries(() =>
-            click(page, selectorModelDropdownButton, "Model selector button"),
-          );
+          await click(page, selectorModelDropdownButton, "Model selector button");
           await wait();
 
           const selectorModelChooser =
-            "[data-radix-popper-content-wrapper] [role='menu'] [role='menuitem']";
-          await withRetries(() =>
-            clickChildWithText(page, selectorModelChooser, model),
-          );
+            "[data-radix-popper-content-wrapper] [role='menu'] [role='menuitemradio']"; // previouslly 'menuitem'
+          await clickChildWithText(page, selectorModelChooser, model);
 
           await wait();
         }
@@ -168,25 +152,19 @@ async function main() {
           log("H2", "Generate image");
 
           const selectorPlus1 = "button#composer-plus-btn";
-          await withRetries(() =>
-            click(page, selectorPlus1, "Plus button (for image generation)"),
-          );
+          await click(page, selectorPlus1, "Plus button (for image generation)");
 
           await wait();
 
           const selectorCreateImage =
             "[data-radix-popper-content-wrapper] [role='menu'] [role='menuitemradio']";
-          await withRetries(() =>
-            getElementHandle(
-              page,
-              selectorCreateImage,
-              "create image menu item",
-            ),
+          await getElementHandle(
+            page,
+            selectorCreateImage,
+            "create image menu item",
           );
 
-          await withRetries(() =>
-            clickChildWithText(page, selectorCreateImage, "Create image"),
-          );
+          await clickChildWithText(page, selectorCreateImage, "Create image");
 
           await wait();
         }
@@ -202,42 +180,34 @@ async function main() {
               log("log", `File "${fileToUpload}"`);
 
               const selectorPlus2 = "button#composer-plus-btn";
-              await withRetries(() =>
-                click(page, selectorPlus2, "Plus button (for upload)"),
-              );
+              await click(page, selectorPlus2, "Plus button (for upload)");
 
               await wait();
 
               const selectorCreateImage =
                 "[data-radix-popper-content-wrapper] [role='menu'] [role='menuitem']";
-              await withRetries(() =>
-                getElementHandle(
-                  page,
-                  selectorCreateImage,
-                  "upload files menu item",
-                ),
+              await getElementHandle(
+                page,
+                selectorCreateImage,
+                "upload files menu item",
               );
 
               const chooserPromise = page.waitForFileChooser();
-              await withRetries(() =>
-                clickChildWithText(
-                  page,
-                  selectorCreateImage,
-                  "Add photos & files",
-                ),
+              await clickChildWithText(
+                page,
+                selectorCreateImage,
+                "Add photos & files",
               );
               const chooser = await chooserPromise;
 
               await chooser.accept([fileToUpload]);
 
               const selectorSubmitPrompt1 = "button#composer-submit-button";
-              await withRetries(() =>
-                getElementHandle(
-                  page,
-                  selectorSubmitPrompt1,
-                  "submit button re-enabled",
-                  config.bot.uploadTimeout,
-                ),
+              await getElementHandle(
+                page,
+                selectorSubmitPrompt1,
+                "submit button re-enabled",
+                config.bot.uploadTimeout,
               );
               await wait();
             })(uploadItem);
@@ -247,8 +217,10 @@ async function main() {
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         log("H2", "Prompt");
         const selectorPrompt = "#prompt-textarea";
-        const handlePromptTextbox = await withRetries(() =>
-          getElementHandle(page, selectorPrompt, "prompt textbox"),
+        const handlePromptTextbox = await getElementHandle(
+          page,
+          selectorPrompt,
+          "prompt textbox",
         );
         // await withRetries(() => setInnerText(handlePromptTextbox, job.prompt));
         await handlePromptTextbox?.focus();
@@ -265,21 +237,17 @@ async function main() {
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         log("H2", "Submit");
         const selectorSubmitPrompt2 = "button#composer-submit-button";
-        await withRetries(() =>
-          click(page, selectorSubmitPrompt2, "Prompt submit button"),
-        );
+        await click(page, selectorSubmitPrompt2, "Prompt submit button");
         await wait();
 
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
         log("H2", "Wait for reply");
         const articleNumber = 2;
-        const selectorArticle = `article[data-testid="conversation-turn-${articleNumber}"]`;
-        const handleCurrentArticle = await withRetries(() =>
-          getElementHandle(
-            page,
-            selectorArticle,
-            `conversation article #${articleNumber}`,
-          ),
+        const selectorArticle = `[data-testid="conversation-turn-${articleNumber}"]`; // `article` or `section` tag
+        await getElementHandle(
+          page,
+          selectorArticle,
+          `conversation article #${articleNumber}`,
         );
         await wait();
 
@@ -288,28 +256,16 @@ async function main() {
           log("H2", "Save image");
           const saveAs = job.saveAs;
           log("log", `To "${saveAs}"`);
-          const selectorDownloadButton =
-            'button[aria-label="Download this image"]';
 
           // TODO: "too quickly / error, try again" and "I prefer this response"
+          
+          log("dim", "Clicking on image share");
+          const selectorShareButton = "button[aria-label='Share this image']";
+          await click(page, selectorShareButton, "Image share button");
 
-          const handleDownloadImage = await withRetries(() =>
-            /*
-            getElementHandleWithin(
-              handleCurrentArticle,
-              selectorDownloadButton,
-              "download image button",
-              config.bot.generationTimeout,
-            ),
-            */
-            getElementHandle(
-              page,
-              selectorDownloadButton,
-              "download image button",
-              config.bot.generationTimeout,
-            ),
-          );
-
+          log("dim", "Get download button handler");
+          const handleDownloadImage = await getHandlerWithText(page, 'div[role="dialog"][aria-description="Share sheet"] button', "Download", "download button");
+          
           if (!handleDownloadImage) {
             await stale("Download button not found");
           }
@@ -320,6 +276,10 @@ async function main() {
               handleDownloadImage?.click(),
             ),
           );
+
+          const selectorCloseButton = "button[data-testid='close-button']";
+          await click(page, selectorCloseButton, "Close modal button");
+
           await wait();
         }
 
@@ -334,7 +294,6 @@ async function main() {
         log("log", "Job finished");
         await wait();
         // 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰
-      } else {
       }
     })(jobs[jobIndex]);
   }

@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import path from "node:path";
 import config from "../config.json" with { type: "json" };
 import {
   getPromptBlocks,
@@ -7,6 +8,7 @@ import {
   getFilename,
   saveAs as createSaveAs,
   uploadR1 as createUploadR1,
+  resolveConfigPathPrefix,
 } from "./aux.js";
 import createBridgeImage from "./generate-bridge.js";
 
@@ -29,6 +31,8 @@ export type Job = {
 export default (): Job[] => {
   // ————————————————————————————————————————————————————————————————————————————————
 
+  const jobsRoot = resolveConfigPathPrefix(config.jobs.absolutePathPrefix);
+
   const variations = config.jobs.variations;
   const samples = config.jobs.variations;
   const jobs: Job[] = [];
@@ -47,28 +51,25 @@ export default (): Job[] => {
     config.jobs.initialFileIndex,
   )
 
-  const saveAs = createSaveAs(
-    config.jobs.absolutePathPrefix,
-    config.jobs.generatedFolder,
-  );
+  const saveAs = createSaveAs(jobsRoot, config.jobs.generatedFolder);
 
   const uploadR1 = createUploadR1(
-    config.jobs.absolutePathPrefix,
+    jobsRoot,
     config.jobs.refsR1Folder,
     config.jobs.imageSuffix,
     config.jobs.R1,
   );
-  
+
   const getPromptFilename = (fileInterfix: string) =>
-    [
-      config.jobs.absolutePathPrefix,
+    path.join(
+      jobsRoot,
       config.jobs.promptsFolder,
-      [fileInterfix, config.jobs.mdSuffix].join(""),
-    ].join("/");
+      `${fileInterfix}${config.jobs.mdSuffix}`,
+    );
 
   // ————————————————————————————————————————————————————————————————————————————————
 
-  const jobFilename = saveAs(getJsonFilename("job"));
+  const jobFilename = saveAs(getJsonFilename("00-job", 0));
 
   const base: Job = {
     name: "Untitled",
@@ -161,7 +162,7 @@ export default (): Job[] => {
   
       const tile5 = {
         ...base,
-        name: `Tile 5 sample ${sample} variation ${variation + 1}`,
+        name: `Tile 5 sample ${sample} variation ${variation}`,
         // active: true,
         prompt: prompts.tile5
           .replace("tile5-r1.png", config.jobs.R1.tile5 + config.jobs.imageSuffix)
@@ -174,7 +175,7 @@ export default (): Job[] => {
   
       const tile1 = {
         ...base,
-        name: `Tile 1 sample ${sample} variation ${variation + 1}`,
+        name: `Tile 1 sample ${sample} variation ${variation}`,
         // active: true,
         prompt: prompts.tile1
           .replace("tile1-r1.png", config.jobs.R1.tile1 + config.jobs.imageSuffix)
@@ -186,7 +187,7 @@ export default (): Job[] => {
   
       const tile9 = {
         ...base,
-        name: `Tile 9 sample ${sample} variation ${variation + 1}`,
+        name: `Tile 9 sample ${sample} variation ${variation}`,
         // active: true,
         prompt: prompts.tile9
           .replace("tile9-r1.png", config.jobs.R1.tile9 + config.jobs.imageSuffix)
@@ -203,7 +204,7 @@ export default (): Job[] => {
   
       const tile3 = {
         ...base,
-        name: `Tile 3 sample ${sample} variation ${variation + 1}`,
+        name: `Tile 3 sample ${sample} variation ${variation}`,
         // active: true,
         prompt: prompts.tile3
           .replace("tile3-r1.png", config.jobs.R1.tile3 + config.jobs.imageSuffix)
@@ -215,7 +216,7 @@ export default (): Job[] => {
   
       const tile7 = {
         ...base,
-        name: `Tile 7 sample ${sample} variation ${variation + 1}`,
+        name: `Tile 7 sample ${sample} variation ${variation}`,
         // active: true,
         prompt: prompts.tile7
           .replace("tile7-r1.png", config.jobs.R1.tile7 + config.jobs.imageSuffix)
@@ -232,7 +233,7 @@ export default (): Job[] => {
   
       const tile8 = {
         ...base,
-        name: `Tile 8 sample ${sample} variation ${variation + 1}`,
+        name: `Tile 8 sample ${sample} variation ${variation}`,
         // active: true,
         onBeforeJob: async () => {
           await createBridgeImage(absTile7File, absTile9File, absTile8BridgeFile);
@@ -247,7 +248,7 @@ export default (): Job[] => {
   
       const tile2 = {
         ...base,
-        name: `Tile 2 sample ${sample} variation ${variation + 1}`,
+        name: `Tile 2 sample ${sample} variation ${variation}`,
         // active: true,
         onBeforeJob: async () => {
           await createBridgeImage(absTile1File, absTile3File, absTile2BridgeFile);
@@ -262,7 +263,7 @@ export default (): Job[] => {
   
       const tile6 = {
         ...base,
-        name: `Tile 6 sample ${sample} variation ${variation + 1}`,
+        name: `Tile 6 sample ${sample} variation ${variation}`,
         // active: true,
         onBeforeJob: async () => {
           await createBridgeImage(absTile5File, absTile7File, absTile6BridgeFile);
@@ -277,7 +278,7 @@ export default (): Job[] => {
   
       const tile4 = {
         ...base,
-        name: `Tile 4 sample ${sample} variation ${variation + 1}`,
+        name: `Tile 4 sample ${sample} variation ${variation}`,
         // active: true,
         onBeforeJob: async () => {
           await createBridgeImage(absTile3File, absTile5File, absTile4BridgeFile);

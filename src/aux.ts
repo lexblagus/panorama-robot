@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import chalk from "chalk";
 import config from "../config.json" with { type: "json" };
 import type { PageWithCursor } from "puppeteer-real-browser";
@@ -137,12 +138,31 @@ export function getFilename(
 
 // ————————————————————————————————————————————————————————————————————————————————
 
+/** Package root (directory containing `package.json`), stable when running from `dist/`. */
+const PACKAGE_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
+
+/**
+ * Resolve `config.jobs.absolutePathPrefix` to a real path: absolute values are
+ * normalized; relative values are resolved from the package root.
+ */
+export function resolveConfigPathPrefix(prefix: string): string {
+  if (path.isAbsolute(prefix)) {
+    return path.normalize(prefix);
+  }
+  return path.resolve(PACKAGE_ROOT, prefix);
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
 export function saveAs(
   absolutePathPrefix: string,
   generatedFolder: string,
 ): (filename: string) => string {
   return (filename: string) =>
-    [absolutePathPrefix, generatedFolder, filename].join("/");
+    path.join(absolutePathPrefix, generatedFolder, filename);
 }
 
 // ————————————————————————————————————————————————————————————————————————————————
@@ -154,7 +174,7 @@ export function uploadR1<T extends Record<string, string>>(
   r1: T,
 ): (tile: keyof T) => string {
   return (tile: keyof T) =>
-    [absolutePathPrefix, refsR1Folder, r1[tile] + imageSuffix].join("/");
+    path.join(absolutePathPrefix, refsR1Folder, r1[tile] + imageSuffix);
 }
 
 // ————————————————————————————————————————————————————————————————————————————————
@@ -298,10 +318,11 @@ export async function click(
   selector: string,
   description: string,
 ): Promise<boolean> {
+  log("dim", `Clicking "${selector}"`);
   await withRetries(() =>
     page.locator(selector).setTimeout(config.bot.selectorTimeout).click(),
   );
-  log("log", `Clicked: "${description}"`);
+  log("log", `Clicked ${description}`);
   return true;
 }
 
@@ -316,33 +337,54 @@ export async function clickChildWithText(
     throw new Error("Page not initialized");
   }
 
-  await withRetries(async () => {
-    const result = await page.$$eval(
-      selector,
-      (elements, needle) => {
-        const normalizedNeedle = needle.trim().toLowerCase();
-        const target = elements.find((el) => {
-          const textContent = (el.textContent ?? "").trim();
-          console.log(`Text content: "${textContent}"`); // runs in browser
-          return textContent.toLowerCase().includes(normalizedNeedle);
-        });
-
-        if (!target) return { found: false };
-
-        const outerHTML = target.outerHTML;
-        (target as HTMLElement).click();
-        return { found: true, outerHTML };
-      },
-      text,
-    );
-
-    if (!result.found) {
-      throw new Error(`No item matches "${text}"`);
-    }
-  });
+  log("dim", `Clicking "${selector}"`);
+  const handle = await getHandlerWithText(
+    page,
+    selector,
+    text,
+    `child with text "${text}"`,
+  );
+  await handle?.click();
 
   log("log", `Child element with text clicked: "${text}"`); // result.outerHTML
   return true;
+}
+
+// ————————————————————————————————————————————————————————————————————————————————
+
+export async function getHandlerWithText(
+  page: PageWithCursor,
+  selector: string,
+  text: string,
+  description: string,
+  timeout: number = config.bot.selectorTimeout,
+): Promise<ElementHandle<Element> | null> {
+  const normalizedNeedle = text.trim().toLowerCase();
+  const handle = await withRetries(async () => {
+    const selectorHandle = await page
+      .locator(selector)
+      .setTimeout(timeout)
+      .waitHandle();
+    await selectorHandle?.dispose();
+
+    const elements = (await page.$$(selector)) as Array<ElementHandle<Element>>;
+    for (const element of elements) {
+      const textContent = await element.evaluate((el) =>
+        (el.textContent ?? "").trim().toLowerCase(),
+      );
+      if (textContent.includes(normalizedNeedle)) {
+        return element;
+      }
+      await element.dispose();
+    }
+
+    throw new Error(`Handler for "${description}" not found`);
+  });
+
+  if (handle) {
+    log("log", `Handler for "${description}" found`);
+  }
+  return handle;
 }
 
 // ————————————————————————————————————————————————————————————————————————————————
