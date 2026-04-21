@@ -8,7 +8,7 @@
 		"samples": 3,
 		"variations": 3,
 		"generationPrefix": "011",
-		"absolutePathPrefix": "../repo-framework",
+		"absolutePathPrefix": "../panorama-framework",
 		"refsR1Folder": "refs/R1",
 		"generatedFolder": "outputs/generated",
 		"promptsFolder": "prompts",
@@ -45,7 +45,7 @@
 		"waitForUser": 300000,
 		"justWait": 2500,
 		"finishingWait": 120000,
-		"tryAgainAttempts": 100,
+		"tryAgainAttempts": 1000,
 		"tryAgainDelayBetween": 5000
 	}
 }

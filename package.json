@@ -10,6 +10,7 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc && node dist/index.js",
+    "install-chromium": "npx puppeteer browsers install chrome",
     "watch": "concurrently -k \"tsc -w\" \"node --watch dist/index.js\"",
     "predev": "tsc",
     "start": "node dist/index.js",
