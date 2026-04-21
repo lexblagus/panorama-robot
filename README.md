@@ -2,6 +2,8 @@
 
 **Mr Robot** is a small TypeScript tool that drives a browser against **ChatGPT** to run the image-generation leg of the [Global Megacity Panorama Framework](https://github.com/lexblagus/panorama-framework/blob/main/README.md). It complements that repo: specs and prompts live in **repo-framework**; this repo automates the browser session, uploads, and saving of generated tiles.
 
+Before you run it, copy [`config.sample.json`](config.sample.json) to `config.json` and edit the values for your account and machine. `config.json` is intentionally ignored and must stay local.
+
 If you are new to the visual system, read the framework overview first:
 
 - [Global Megacity Panorama Framework — README](https://github.com/lexblagus/panorama-framework/blob/main/README.md)
@@ -10,9 +12,9 @@ If you are new to the visual system, read the framework overview first:
 
 ## What this repo does
 
-1. Launches a **real** browser (via [`puppeteer-real-browser`](https://www.npmjs.com/package/puppeteer-real-browser)) using the Chromium path from `config.json`.
+1. Launches a **real** browser (via [`puppeteer-real-browser`](https://www.npmjs.com/package/puppeteer-real-browser)) using the Chromium path from your local `config.json`.
 2. Opens ChatGPT (`config.service.url`), dismisses the cookie banner if present, and performs **email login** (`config.service.loginEmail`). **MFA is manual**: the script waits until the signed-in profile control appears.
-3. Builds a **job list** from [`config.json`](config.json) and markdown under the framework tree (see [Configuration](#configuration)).
+3. Builds a **job list** from your local `config.json` (copy it from [`config.sample.json`](config.sample.json)) and markdown under the framework tree (see [Configuration](#configuration)).
 4. For **each active job** ([`src/jobs.ts`](src/jobs.ts)), in order:
    - Optional **`onBeforeJob`** (for example **bridge images** built with [Sharp](https://sharp.pixelplumbing.com/) in [`src/generate-bridge.ts`](src/generate-bridge.ts)).
    - **New chat** — starts a fresh thread so prompts do not collide ([`src/index.ts`](src/index.ts)).
@@ -41,15 +43,15 @@ Paths into the framework are controlled by **`jobs.absolutePathPrefix`**. The de
 ## Prerequisites
 
 - **Node.js** (compatible with the version implied by [`.nvmrc`](.nvmrc) / [`package.json`](package.json) / lockfile).
-- **Chromium** (or Chrome) installed where [`config.json`](config.json) `bot.chromePath` points. Usually instaled via Puppetter
-- A **ChatGPT** account that can use the features your jobs require (model, image generation, uploads). A free acount usually does not support massive image generation.
-- A checkout of **`repo-framework`** (or another tree) whose `prompts/`, `refs/R1/`, and `outputs/generated/` layout matches your `config.json` paths.
+- **Chromium** (or Chrome) installed where your local `config.json` `bot.chromePath` points. Usually installed via Puppeteer.
+- A **ChatGPT** account that can use the features your jobs require (model, image generation, uploads). A free account usually does not support massive image generation.
+- A checkout of **`repo-framework`** (or another tree) whose `prompts/`, `refs/R1/`, and `outputs/generated/` layout matches the paths in your local `config.json`.
 
 ---
 
 ## Configuration
 
-All runtime knobs live in [`config.json`](config.json).
+A versioned template lives in [`config.sample.json`](config.sample.json). Copy it to `config.json` before running, then adjust the values for your account, browser, and local paths. All runtime knobs are read from your local `config.json`.
 
 - **`service`** — `url` (ChatGPT entry), `loginEmail` (used for the email field). Treat `loginEmail` as **sensitive**; avoid committing real credentials to a public remote.
 - **`jobs`** — Framework root and naming:
@@ -64,6 +66,8 @@ All runtime knobs live in [`config.json`](config.json).
 ## Install and run
 
 ```bash
+cp config.sample.json config.json
+# edit config.json for your machine and account
 nvm use # optional if you use Node Version Manager
 npm install
 npm run dev
@@ -83,7 +87,8 @@ npm run dev
 | [`src/jobs.ts`](src/jobs.ts) | Builds `Job[]` from config + prompt files; writes job JSON snapshot. |
 | [`src/aux.ts`](src/aux.ts) | Logging, retries, locators, file helpers, `resolveConfigPathPrefix`, downloads. |
 | [`src/generate-bridge.ts`](src/generate-bridge.ts) | Sharp-based bridge PNGs between adjacent tiles. |
-| [`config.json`](config.json) | Service URL, framework paths, bot timing, bridge geometry. |
+| [`config.sample.json`](config.sample.json) | Versioned template for service URL, framework paths, bot timing, and bridge geometry. |
+| `config.json` | Local runtime config copied from `config.sample.json`; ignored by Git and not committed. |
 | `media/downloads/` | Staging for browser downloads before they are moved to framework `outputs/generated/`. |
 
 ---

@@ -1,0 +1,51 @@
+{
+	"service": {
+		"url": "https://chatgpt.com",
+		"loginEmail": "your-account@your-domain"
+	},
+	"jobs": {
+		"initialFileIndex": 1,
+		"samples": 3,
+		"variations": 3,
+		"generationPrefix": "011",
+		"absolutePathPrefix": "../repo-framework",
+		"refsR1Folder": "refs/R1",
+		"generatedFolder": "outputs/generated",
+		"promptsFolder": "prompts",
+		"imageSuffix": ".png",
+		"mdSuffix": ".md",
+		"jsonSuffix": ".json",
+		"notProvided": "(not provided)",
+		"R1": {
+			"tile1": "151-tile1",
+			"tile2": "151-tile2",
+			"tile3": "151-tile3",
+			"tile4": "151-tile4",
+			"tile5": "151-tile5",
+			"tile6": "151-tile6",
+			"tile7": "151-tile7",
+			"tile8": "151-tile8",
+			"tile9": "151-tile9"
+		}
+	},
+	"bridgeImage": {
+		"tileWidth": 1024,
+		"tileHeight": 1536,
+		"leftCropWidth": 341,
+		"rightCropWidth": 341,
+		"centerWidth": 342
+	},
+	"bot": {
+		"chromePath": "/Applications/Chromium.app/Contents/MacOS/Chromium",
+		"typingDelay": 5,
+		"waitBetweenPages": 2500,
+		"selectorTimeout": 15000,
+		"uploadTimeout": 240000,
+		"generationTimeout": 1800000,
+		"waitForUser": 300000,
+		"justWait": 2500,
+		"finishingWait": 120000,
+		"tryAgainAttempts": 100,
+		"tryAgainDelayBetween": 5000
+	}
+}

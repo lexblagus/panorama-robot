@@ -15,6 +15,7 @@ pnpm-debug.log*
 # Env
 .env
 .env.*
+config.json
 
 # Coverage
 coverage/
